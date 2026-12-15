@@ -1,0 +1,41 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# PyInstaller build outputs
+build/
+dist/
+*.spec
+build_linux/
+*.AppImage
+*.exe
+*.zip
+
+# IDE / Editor files
+.vscode/
+.idea/
+*.swp
+*~
+
+*.bat
+*.odt
+*.ods
+# Ignore all shell scripts except the AppImage build script
+*.sh
+!build_appimage.sh
+# Sensitive local vault, keys, mail cache, and settings
+data/
+!data/.gitkeep
+*.key
+*.psw
+*.db
+*.db-wal
+*.db-shm

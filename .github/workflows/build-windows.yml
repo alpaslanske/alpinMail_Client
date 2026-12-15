@@ -1,0 +1,93 @@
+name: Build Windows Portable EXE
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies and PyInstaller
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build single-file alpinMail.exe
+        shell: pwsh
+        run: |
+          if (Test-Path "alpinMail.spec") {
+            python -m PyInstaller --noconfirm --clean alpinMail.spec
+          } else {
+            $addArgs = @(
+              "--add-data", "assets/logo.png;assets",
+              "--add-data", "assets/logo.ico;assets",
+              "--add-data", "assets/alp-alpinmail-logo.svg;assets"
+            )
+            if (Test-Path "bin/rclone.exe") {
+              $addArgs += @("--add-binary", "bin/rclone.exe;bin")
+            }
+            if (Test-Path "bin/gpg.exe") {
+              $addArgs += @("--add-binary", "bin/gpg.exe;bin")
+            }
+            python -m PyInstaller `
+              --noconfirm `
+              --clean `
+              --onefile `
+              --windowed `
+              --name "alpinMail" `
+              --icon "assets/logo.ico" `
+              --hidden-import "imap_tools" `
+              --hidden-import "cryptography" `
+              --hidden-import "docx" `
+              --hidden-import "requests" `
+              --exclude-module "tkinter" `
+              --exclude-module "unittest" `
+              --exclude-module "test" `
+              --exclude-module "tests" `
+              --exclude-module "backup_project" `
+              @addArgs `
+              main.py
+          }
+
+      - name: Package portable Windows ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "release_win/alpinMail_Windows_Portable/data" | Out-Null
+          Copy-Item "dist/alpinMail.exe" "release_win/alpinMail_Windows_Portable/"
+          if (Test-Path "README.md") {
+            Copy-Item "README.md" "release_win/alpinMail_Windows_Portable/"
+          }
+          Compress-Archive -Path "release_win/alpinMail_Windows_Portable/*" -DestinationPath "alpinMail-windows-x86_64.zip" -Force
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpinMail-windows-x86_64
+          path: |
+            dist/alpinMail.exe
+            alpinMail-windows-x86_64.zip
+          retention-days: 30
+
+      - name: Attach to GitHub Release (on v* tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/alpinMail.exe
+            alpinMail-windows-x86_64.zip
